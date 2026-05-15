@@ -34,6 +34,8 @@ Phases 4 and 5 are the differentiators. Phases 0 to 3 already cover the bulk of 
 
 Screenshots land in `/screenshots/` at the repo root as each phase ships a visible milestone. Embeds below get filled in as the work progresses.
 
+![Phase 0 shell](screenshots/00-shell.png)
+
 ![Entity graph](screenshots/01-entity-graph.png)
 
 ![Resolution drafting](screenshots/02-resolution-drafting.png)

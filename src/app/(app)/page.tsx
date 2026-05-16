@@ -1,6 +1,6 @@
 import { count } from "drizzle-orm";
 import { auth } from "@/auth";
-import { entities } from "@/db/schema";
+import { entities, resolutions } from "@/db/schema";
 import { withTenant } from "@/db/tenant";
 import { getCurrentTenant } from "@/lib/current-tenant";
 
@@ -23,13 +23,13 @@ const phases = [
     id: 2,
     title: "Phase 2. AI resolution drafting",
     body: "Board and shareholder resolutions drafted from a prompt with template library and clause-level retrieval over prior resolutions.",
-    status: "next" as const,
+    status: "shipped" as const,
   },
   {
     id: 3,
     title: "Phase 3. Document vault with RAG Q&A",
     body: "Charters, bylaws, board minutes uploaded, chunked, embedded. Q&A answers return with citations linking back to the source paragraph.",
-    status: "planned" as const,
+    status: "next" as const,
   },
   {
     id: 4,
@@ -58,11 +58,15 @@ export default async function OverviewPage() {
     : null;
 
   let entityCount = 0;
+  let resolutionCount = 0;
   if (tenant) {
-    const [row] = await withTenant(tenant.id, async (tx) =>
-      tx.select({ n: count() }).from(entities),
-    );
-    entityCount = row?.n ?? 0;
+    const [counts] = await withTenant(tenant.id, async (tx) => {
+      const [e] = await tx.select({ n: count() }).from(entities);
+      const [r] = await tx.select({ n: count() }).from(resolutions);
+      return [{ entities: e?.n ?? 0, resolutions: r?.n ?? 0 }] as const;
+    });
+    entityCount = counts.entities;
+    resolutionCount = counts.resolutions;
   }
 
   return (
@@ -88,7 +92,11 @@ export default async function OverviewPage() {
 
       <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <Stat label="Entities" value={String(entityCount)} hint="Phase 1" />
-        <Stat label="Resolutions" value="0" hint="Phase 2" />
+        <Stat
+          label="Resolutions"
+          value={String(resolutionCount)}
+          hint="Phase 2"
+        />
         <Stat label="Documents" value="0" hint="Phase 3" />
       </section>
 

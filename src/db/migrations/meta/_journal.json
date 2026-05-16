@@ -15,6 +15,13 @@
       "when": 1778923274904,
       "tag": "0001_wakeful_paibok",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1778926813915,
+      "tag": "0002_hot_pyro",
+      "breakpoints": true
     }
   ]
 }

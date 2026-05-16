@@ -1,4 +1,7 @@
+import { count } from "drizzle-orm";
 import { auth } from "@/auth";
+import { entities } from "@/db/schema";
+import { withTenant } from "@/db/tenant";
 import { getCurrentTenant } from "@/lib/current-tenant";
 
 export const metadata = { title: "Overview" };
@@ -6,37 +9,37 @@ export const metadata = { title: "Overview" };
 const phases = [
   {
     id: 0,
-    title: "Phase 0 — Scaffold",
+    title: "Phase 0. Scaffold",
     body: "App shell, multi-tenant model with Postgres row-level security, magic-link auth, base UI.",
     status: "shipped" as const,
   },
   {
     id: 1,
-    title: "Phase 1 — Entity graph",
+    title: "Phase 1. Entity graph",
     body: "Parent and subsidiary tree, jurisdictions, officers, directors, share ledger. Visualised on a graph rather than buried in a spreadsheet.",
-    status: "next" as const,
+    status: "shipped" as const,
   },
   {
     id: 2,
-    title: "Phase 2 — AI resolution drafting",
+    title: "Phase 2. AI resolution drafting",
     body: "Board and shareholder resolutions drafted from a prompt with template library and clause-level retrieval over prior resolutions.",
-    status: "planned" as const,
+    status: "next" as const,
   },
   {
     id: 3,
-    title: "Phase 3 — Document vault with RAG Q&A",
+    title: "Phase 3. Document vault with RAG Q&A",
     body: "Charters, bylaws, board minutes uploaded, chunked, embedded. Q&A answers return with citations linking back to the source paragraph.",
     status: "planned" as const,
   },
   {
     id: 4,
-    title: "Phase 4 — Realtime collaborative editor",
+    title: "Phase 4. Realtime collaborative editor",
     body: "Yjs document per resolution draft. Multi-cursor, presence, inline comments. Multiple counsel can redline live.",
     status: "planned" as const,
   },
   {
     id: 5,
-    title: "Phase 5 — Filing-prep agent",
+    title: "Phase 5. Filing-prep agent",
     body: "LangGraph agent compiles a filing packet from entity state and uploaded docs, then pauses at an approval gate before anything goes out.",
     status: "planned" as const,
   },
@@ -53,6 +56,14 @@ export default async function OverviewPage() {
   const tenant = session?.user?.id
     ? await getCurrentTenant(session.user.id)
     : null;
+
+  let entityCount = 0;
+  if (tenant) {
+    const [row] = await withTenant(tenant.id, async (tx) =>
+      tx.select({ n: count() }).from(entities),
+    );
+    entityCount = row?.n ?? 0;
+  }
 
   return (
     <div className="mx-auto max-w-5xl space-y-8">
@@ -76,9 +87,9 @@ export default async function OverviewPage() {
       </header>
 
       <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <Stat label="Entities" value="—" hint="Phase 1" />
-        <Stat label="Resolutions" value="—" hint="Phase 2" />
-        <Stat label="Documents" value="—" hint="Phase 3" />
+        <Stat label="Entities" value={String(entityCount)} hint="Phase 1" />
+        <Stat label="Resolutions" value="0" hint="Phase 2" />
+        <Stat label="Documents" value="0" hint="Phase 3" />
       </section>
 
       <section>

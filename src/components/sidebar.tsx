@@ -75,7 +75,7 @@ export function Sidebar() {
       </nav>
 
       <div className="px-6 py-4 border-t text-xs text-[var(--foreground-muted)]">
-        Phase 0 scaffold. Entity graph lands next.
+        Phase 1 live. AI resolution drafting lands next.
       </div>
     </aside>
   );

@@ -25,10 +25,13 @@ export default async function SettingsPage() {
         </p>
 
         <dl className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Tenant" value={tenant?.name ?? "—"} />
-          <Field label="Slug" value={tenant?.slug ?? "—"} mono />
-          <Field label="Your role" value={tenant?.role ?? "—"} />
-          <Field label="Signed in as" value={session?.user?.email ?? "—"} />
+          <Field label="Tenant" value={tenant?.name ?? "Not set"} />
+          <Field label="Slug" value={tenant?.slug ?? "Not set"} mono />
+          <Field label="Your role" value={tenant?.role ?? "Not set"} />
+          <Field
+            label="Signed in as"
+            value={session?.user?.email ?? "Not signed in"}
+          />
         </dl>
       </div>
     </div>

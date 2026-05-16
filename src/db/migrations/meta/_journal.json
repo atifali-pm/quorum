@@ -22,6 +22,13 @@
       "when": 1778926813915,
       "tag": "0002_hot_pyro",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1778931250215,
+      "tag": "0003_tiresome_guardian",
+      "breakpoints": true
     }
   ]
 }

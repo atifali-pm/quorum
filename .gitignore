@@ -43,6 +43,9 @@ coverage/
 # Docker volumes
 .postgres-data/
 
+# Local vault uploads (Phase 3 storage backend)
+.uploads/
+
 # Drizzle generated artifacts (keep migrations, ignore meta noise)
 src/db/migrations/meta/_journal.json.tmp
 

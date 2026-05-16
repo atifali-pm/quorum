@@ -14,47 +14,83 @@ function getClient(): OpenAI {
   return _client;
 }
 
+// Stopwords kept short: corporate-governance docs are domain-specific so
+// even mild filtering helps the bag-of-words signal stand out.
+const STOPWORDS = new Set([
+  "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "has",
+  "have", "he", "her", "in", "is", "it", "its", "of", "on", "or", "she",
+  "such", "that", "the", "their", "them", "they", "this", "to", "was",
+  "were", "which", "will", "with", "you", "your", "i", "we", "our",
+  "shall", "any", "all", "may", "do", "does", "not", "no", "so", "but",
+  "if", "than", "then", "into", "out", "up", "down", "about", "what",
+  "when", "where", "who", "how", "why",
+]);
+
+function tokens(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9'\s-]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !STOPWORDS.has(w));
+}
+
+function hash32(s: string): number {
+  // FNV-1a 32-bit. Stable across runs without depending on Node-specific APIs.
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0;
+  }
+  return h >>> 0;
+}
+
 /**
- * Deterministic 1536-dim embedding seeded from the SHA-256 of the text.
- * Same input always returns the same vector, so retrieval is exercised
- * end-to-end even without an API key. Vectors are L2-normalised so cosine
- * similarity behaves the way pgvector's `<=>` expects.
+ * Deterministic 1536-dim embedding using the "hashing trick" over the
+ * tokenised text. Bag-of-words bucketed into 1536 slots, L2-normalised.
+ * Semantically overlapping inputs share buckets, so cosine similarity is
+ * actually meaningful for retrieval - not just a stable random projection.
+ *
+ * Same input always returns the same vector. Same words across two
+ * documents produce non-zero similarity. Good enough to demo RAG without
+ * an OpenAI key.
  */
 function mockEmbedding(text: string): number[] {
   const out = new Float64Array(EMBEDDING_DIMENSIONS);
-  let seed = createHash("sha256").update(text).digest();
+  const ws = tokens(text);
 
-  // Mix the seed into the vector via an xorshift PRNG that we re-seed every
-  // 32 entries by hashing again. Cheap, stable, and spreads the signal.
-  let block = 0;
-  while (block * 32 < EMBEDDING_DIMENSIONS) {
-    let a = seed.readUInt32LE(0) || 1;
-    let b = seed.readUInt32LE(4) || 2;
-    for (let i = 0; i < 32 && block * 32 + i < EMBEDDING_DIMENSIONS; i++) {
-      // xorshift32
-      a ^= a << 13;
-      a ^= a >>> 17;
-      a ^= a << 5;
-      b ^= b << 11;
-      b ^= b >>> 19;
-      b ^= b << 8;
-      const v = ((a ^ b) >>> 0) / 0xffffffff;
-      out[block * 32 + i] = v * 2 - 1;
-    }
-    seed = createHash("sha256")
-      .update(seed)
-      .update(Buffer.from([block]))
-      .digest();
-    block += 1;
+  // Use a tiny signed-counting trick: a secondary hash decides whether
+  // each token adds +1 or -1 to its bucket. Mitigates collisions and
+  // produces vectors with a useful range of dot products.
+  for (const w of ws) {
+    const idx = hash32(w) % EMBEDDING_DIMENSIONS;
+    const sign = (hash32(`s:${w}`) & 1) === 0 ? 1 : -1;
+    out[idx] = (out[idx] ?? 0) + sign;
+  }
+  // Add bigram signal so phrase order influences similarity a little.
+  for (let i = 0; i < ws.length - 1; i++) {
+    const big = `${ws[i]} ${ws[i + 1]}`;
+    const idx = hash32(`b:${big}`) % EMBEDDING_DIMENSIONS;
+    const sign = (hash32(`bs:${big}`) & 1) === 0 ? 1 : -1;
+    out[idx] = (out[idx] ?? 0) + sign * 0.5;
   }
 
-  // L2 normalise so cosine = dot product on the index side too.
+  // If the input was empty, emit a stable but non-zero vector seeded by
+  // the SHA so we never insert all-zeros into pgvector.
   let norm = 0;
   for (let i = 0; i < out.length; i++) {
     const v = out[i] ?? 0;
     norm += v * v;
   }
+  if (norm === 0) {
+    const seed = createHash("sha256").update(text).digest();
+    for (let i = 0; i < 16; i++) {
+      const v = seed[i]! / 255 - 0.5;
+      out[i] = v;
+      norm += v * v;
+    }
+  }
   norm = Math.sqrt(norm) || 1;
+
   const arr = new Array<number>(EMBEDDING_DIMENSIONS);
   for (let i = 0; i < out.length; i++) {
     arr[i] = (out[i] ?? 0) / norm;

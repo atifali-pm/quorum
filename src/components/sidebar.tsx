@@ -75,7 +75,7 @@ export function Sidebar() {
       </nav>
 
       <div className="px-6 py-4 border-t text-xs text-[var(--foreground-muted)]">
-        Phase 2 live. Document vault Q&A lands next.
+        Phase 3 live. Realtime collab editor lands next.
       </div>
     </aside>
   );

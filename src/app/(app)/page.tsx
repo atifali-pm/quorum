@@ -1,6 +1,6 @@
 import { count } from "drizzle-orm";
 import { auth } from "@/auth";
-import { entities, resolutions } from "@/db/schema";
+import { documents, entities, resolutions } from "@/db/schema";
 import { withTenant } from "@/db/tenant";
 import { getCurrentTenant } from "@/lib/current-tenant";
 
@@ -29,13 +29,13 @@ const phases = [
     id: 3,
     title: "Phase 3. Document vault with RAG Q&A",
     body: "Charters, bylaws, board minutes uploaded, chunked, embedded. Q&A answers return with citations linking back to the source paragraph.",
-    status: "next" as const,
+    status: "shipped" as const,
   },
   {
     id: 4,
     title: "Phase 4. Realtime collaborative editor",
     body: "Yjs document per resolution draft. Multi-cursor, presence, inline comments. Multiple counsel can redline live.",
-    status: "planned" as const,
+    status: "next" as const,
   },
   {
     id: 5,
@@ -59,14 +59,23 @@ export default async function OverviewPage() {
 
   let entityCount = 0;
   let resolutionCount = 0;
+  let documentCount = 0;
   if (tenant) {
     const [counts] = await withTenant(tenant.id, async (tx) => {
       const [e] = await tx.select({ n: count() }).from(entities);
       const [r] = await tx.select({ n: count() }).from(resolutions);
-      return [{ entities: e?.n ?? 0, resolutions: r?.n ?? 0 }] as const;
+      const [d] = await tx.select({ n: count() }).from(documents);
+      return [
+        {
+          entities: e?.n ?? 0,
+          resolutions: r?.n ?? 0,
+          documents: d?.n ?? 0,
+        },
+      ] as const;
     });
     entityCount = counts.entities;
     resolutionCount = counts.resolutions;
+    documentCount = counts.documents;
   }
 
   return (
@@ -97,7 +106,7 @@ export default async function OverviewPage() {
           value={String(resolutionCount)}
           hint="Phase 2"
         />
-        <Stat label="Documents" value="0" hint="Phase 3" />
+        <Stat label="Documents" value={String(documentCount)} hint="Phase 3" />
       </section>
 
       <section>
